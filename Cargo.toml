@@ -1,0 +1,15 @@
+[package]
+name = "pk-computer-utility"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+eframe = "0.31"
+sysinfo = "0.33"
+walkdir = "2"
+rayon = "1"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+trash = "5"
+dirs = "6"
+chrono = "0.4"

@@ -1,0 +1,47 @@
+Act as a Senior Rust Desktop Application Architect. My Rust knowledge is 0, so please handle all terminal commands, Cargo dependency installations, ownership/borrowing patterns, and code generation cleanly so that everything compiles smoothly on the first try.
+
+We are building an open-source, cross-platform desktop utility app named "pk-computer-utility" using **100% Pure Rust** and **`eframe` / `egui`** featuring a clean, modern, and polished native UI (rounded metric cards, custom spacing/typography, Dark/Light theme switcher, color-coded progress bars, and clear visual hierarchy).
+
+### Phase 1: Terminal Setup & Dependencies
+Please run the terminal commands to:
+1. Initialize a new Cargo binary project: `cargo init --name pk-computer-utility`
+2. Add the following dependencies to `Cargo.toml`:
+   - `eframe = "0.31"`
+   - `sysinfo = "0.33"`
+   - `walkdir = "2"`
+   - `rayon = "1"`
+   - `xxhash-rust = { version = "0.8", features = ["xxh3"] }`
+   - `trash = "5"`
+   - `dirs = "6"`
+   - `chrono = "0.4"`
+
+### Phase 2: Modular Rust Architecture & Features
+Organize the project into clean, beginner-friendly modules inside `src/` with clear comments explaining Rust concepts:
+
+1. `src/models.rs`: Data structs (`SystemMetrics`, `DiskInfo`, `JunkItem`, `DuplicateGroup`, `CleanResult`) deriving `Debug, Clone`.
+2. `src/monitor.rs`: Cross-platform system monitor using `sysinfo` for real-time CPU %, per-core usage, RAM & Swap usage, Disk partitions space, Host OS info, and Component/CPU Temperatures (gracefully handling macOS sensor permissions without panicking).
+3. `src/scanner/junk.rs`: Parallel scanner using `walkdir`, `rayon`, `dirs`, and `std::sync::atomic::AtomicBool` for cancellation to scan OS-specific safe targets:
+   - **macOS (`#[cfg(target_os = "macos")]`):**
+     - App Caches & Logs: `~/Library/Caches` (top-level app subdirectories), `~/Library/Logs`
+     - System Temp: `std::env::temp_dir()` (only include items older than 3 days)
+     - Dev Caches: `~/.npm`, `~/Library/Caches/Yarn`, `~/.yarn/cache`, `~/Library/pnpm/store`, `~/.angular/cache`, `~/Library/Caches/Homebrew`, `~/Library/Caches/go-build`, `~/.cargo/registry/cache`, `~/Library/Developer/Xcode/DerivedData`, `~/Library/Developer/CoreSimulator/Caches`
+   - **Windows (`#[cfg(target_os = "windows")]`):**
+     - `std::env::temp_dir()` (`%TEMP%` older than 3 days), `~/AppData/Local/npm-cache`, `~/AppData/Local/Yarn/Cache`, `~/AppData/Local/pnpm/store`
+   - **Linux (`#[cfg(target_os = "linux")]`):**
+     - `~/.cache`, `/tmp` (older than 3 days), `~/.npm`, `~/.yarn/cache`, `~/.local/share/pnpm/store`
+   - **Cross-Platform Dev & Installers:**
+     - Unused installers in `~/Downloads` (`.dmg`, `.pkg`, `.exe`, `.msi`, `.deb`, `.AppImage` older than 14 days).
+     - Stale `node_modules` and `.angular/cache` directories inside user workspace folders not modified in > 30 days (prune/skip descending inside once matched using `filter_entry` to maximize speed).
+   - Gracefully ignore permission-denied errors (`std::io::ErrorKind::PermissionDenied`) without stopping the scan.
+4. `src/scanner/large_files.rs`: Parallel scanner finding files > 250MB in user directories, sorted descending by size.
+5. `src/scanner/duplicates.rs`: High-speed 3-stage duplicate file finder using `rayon` and `xxhash_rust::xxh3` (exact byte size -> 4KB partial hash -> full `xxh3` hash).
+6. `src/cleaner.rs`: Safe deletion service with strict **Protected Path Blocklist Guardrails** refusing to delete critical directories (`/System`, `/usr`, `/bin`, `/sbin`, `/private/var/vm`, `C:\Windows`, `C:\Program Files`, `~/Library/Application Support`, `~/Library/Containers`, `~/Library/Keychains`, and user home root). Support moving files to OS Trash (`trash::delete`) as the default safe action, or permanent deletion after confirmation.
+7. `src/ui.rs`: Modern `eframe::App` interface (`egui`) with background worker threads communicating via `std::sync::mpsc` channels (`ctx.request_repaint()`), a clean header bar (app title, OS badge, Dark/Light theme toggle), and 4 navigation tabs:
+   - **Tab 1: System Monitor** — Grid of rounded metric cards with color-coded progress bars (refreshed every 2 seconds) for CPU, Memory, Swap, Thermal sensors, and Disk Space.
+   - **Tab 2: Junk & Dev Cleaner** — Scan & Cancel buttons, progress bar, total reclaimable space highlight card, scrollable table/list with checkboxes (Category badge, Path, Last Modified, Size in MB/GB), and "Move to Trash" / "Delete Permanently" buttons with a confirmation modal dialog.
+   - **Tab 3: Large Files (>250MB)** — Scan and safely clean oversized unused files.
+   - **Tab 4: Duplicate Finder** — Visually grouped duplicate files, "Smart Select Duplicates" button (keeps oldest file), and clean button.
+8. `src/main.rs`: Entry point configuring the native `eframe` window (`1080x740`) and launching `pk-computer-utility`.
+
+### Phase 3: Build & Verify
+Run `cargo check` and `cargo build --release` to verify zero compiler or borrow-checker errors and produce the optimized native binary.
